@@ -38,6 +38,23 @@
 
 
     <change-notes><![CDATA[
+        <h4>0.5.0</h4>
+        <ul>
+            <li>Documentation on hover for <code>@honey-*</code> rules, showing exactly what the rule
+                under the pointer compiles to with your theme's breakpoints and spacing. Hovering a
+                parameter explains that token. Also available with Ctrl+Q.</li>
+            <li>The media query in all at-rule documentation now includes the media type honey always
+                emits: <code>@media screen and (min-width: 768px)</code>, not
+                <code>@media (min-width: 768px)</code>.</li>
+            <li><code>@honey-center</code> completes <code>block</code>, <code>inline</code> and the
+                <code>x</code> / <code>y</code> aliases, which honey already supported.</li>
+            <li>Corrected what <code>@honey-inline</code> and <code>@honey-ellipsis</code> are described
+                as emitting - <code>align-items: center</code> and <code>white-space: nowrap</code> were
+                missing.</li>
+            <li>Fixed: 0.4.0 said the deprecated standalone <code>colors</code> object was no longer
+                indexed, but the check only reached navigation, so paths such as
+                <code>primary.main</code> were still offered. Indexing now uses the same check.</li>
+        </ul>
         <h4>0.4.0</h4>
         <ul>
             <li>Only real honey color paths are offered. A path is exactly
@@ -130,6 +147,9 @@
 
         <documentationProvider
                 implementation="com.reacthive.honeystyle.HoneyAtRuleDocumentationProvider"/>
+
+        <platform.backend.documentation.targetProvider
+                implementation="com.reacthive.honeystyle.HoneyAtRuleDocumentationTargetProvider"/>
 
         <projectConfigurable
                 parentId="tools"

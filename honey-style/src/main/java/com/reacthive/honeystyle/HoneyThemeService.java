@@ -8,6 +8,7 @@ import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,10 @@ public final class HoneyThemeService {
 
     public @NotNull List<HoneyBreakpoint> getBreakpoints() {
         return getModel().breakpoints();
+    }
+
+    public @Nullable Double getSpacingBase() {
+        return getModel().spacingBase();
     }
 
     public @NotNull HoneyThemeModel getModel() {

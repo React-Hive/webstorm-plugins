@@ -43,6 +43,8 @@ final class HoneyThemeIndexer {
 
     private static final Set<String> PALETTE_ROOTS = Set.of("colors", "colours", "palette");
     private static final String BREAKPOINTS_ROOT = "breakpoints";
+    private static final String SPACINGS_ROOT = "spacings";
+    private static final String SPACING_BASE = "base";
     private static final List<String> EXTENSIONS = List.of("ts", "tsx", "js", "mjs");
     private static final int MAX_FILES = 60;
     /**
@@ -77,6 +79,7 @@ final class HoneyThemeIndexer {
         List<PsiFile> scanned = new ArrayList<>();
         Map<String, HoneyBreakpoint> breakpoints = new LinkedHashMap<>();
         Map<String, String> customColors = settings.getCustomColorMap();
+        Double[] spacingBase = new Double[1];
 
         for (VirtualFile file : files) {
             PsiFile psiFile = psiManager.findFile(file);
@@ -85,13 +88,15 @@ final class HoneyThemeIndexer {
             }
             scanned.add(psiFile);
             int before = entries.size();
-            collect(psiFile, new Source(presentableName(project, file), file, customColors), entries, breakpoints);
+            collect(psiFile, new Source(presentableName(project, file), file, customColors),
+                    entries, breakpoints, spacingBase);
             if (entries.size() > before) {
                 sources.add(presentableName(project, file));
             }
         }
         HoneyPalette palette = entries.isEmpty() ? HoneyPalette.EMPTY : new HoneyPalette(entries, sources);
-        return new IndexResult(new HoneyThemeModel(palette, List.copyOf(breakpoints.values())), scanned);
+        return new IndexResult(
+                new HoneyThemeModel(palette, List.copyOf(breakpoints.values()), spacingBase[0]), scanned);
     }
 
     // --- discovery -------------------------------------------------------------------------
@@ -201,14 +206,24 @@ final class HoneyThemeIndexer {
     private static void collect(PsiFile file,
                                 Source source,
                                 List<HoneyColorEntry> out,
-                                Map<String, HoneyBreakpoint> breakpointsOut) {
+                                Map<String, HoneyBreakpoint> breakpointsOut,
+                                Double[] spacingBaseOut) {
         for (JSObjectLiteralExpression object : PsiTreeUtil.findChildrenOfType(file, JSObjectLiteralExpression.class)) {
+            String paletteRoot = paletteRootName(object);
+            if (paletteRoot != null) {
+                flatten(object, "", paletteRoot, source, out, 0);
+                continue;
+            }
             String rootName = declaredName(object);
             if (rootName == null) {
                 continue;
             }
-            if (PALETTE_ROOTS.contains(rootName)) {
-                flatten(object, "", rootName, source, out, 0);
+            if (SPACINGS_ROOT.equals(rootName) && spacingBaseOut[0] == null) {
+                for (JSProperty property : object.getProperties()) {
+                    if (SPACING_BASE.equals(property.getName())) {
+                        spacingBaseOut[0] = numericValue(property.getValue());
+                    }
+                }
             } else if (BREAKPOINTS_ROOT.equals(rootName)) {
                 for (JSProperty property : object.getProperties()) {
                     String name = property.getName();
@@ -291,18 +306,22 @@ final class HoneyThemeIndexer {
         if (expression == null || hops > MAX_REFERENCE_HOPS) {
             return null;
         }
-        if (expression instanceof JSLiteralExpression literal && literal.isStringLiteral()) {
-            return literal.getStringValue();
-        }
-        if (expression instanceof JSReferenceExpression reference) {
-            PsiElement resolved = reference.resolve();
-            if (resolved instanceof JSVariable variable) {
-                return resolveStringValue(variable.getInitializer(), hops + 1);
+        switch (expression) {
+            case JSLiteralExpression literal when literal.isStringLiteral() -> {
+                return literal.getStringValue();
             }
-            return null;
-        }
-        if (expression instanceof JSCallExpression call) {
-            return resolveCall(call, hops);
+            case JSReferenceExpression reference -> {
+                PsiElement resolved = reference.resolve();
+                if (resolved instanceof JSVariable variable) {
+                    return resolveStringValue(variable.getInitializer(), hops + 1);
+                }
+                return null;
+            }
+            case JSCallExpression call -> {
+                return resolveCall(call, hops);
+            }
+            default -> {
+            }
         }
         return null;
     }

@@ -1,3 +1,5 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+
 plugins {
     id("java")
     id("org.jetbrains.intellij.platform") version "2.19.0"
@@ -23,9 +25,15 @@ dependencies {
         )
         // JS/TS PSI (JSReferenceExpression, JSStringTemplateExpression, ...).
         bundledPlugin("JavaScript")
+        // Headless IDE for integration tests that go through the platform's own entry points.
+        testFramework(TestFrameworkType.Platform)
+        // styled-components support injects CSS into the templates, as it does in the editor; without
+        // it the tests would only ever see the host TypeScript file.
+        bundledPlugins("com.intellij.css", "org.intellij.plugins.postcss", "com.deadlock.scsyntax")
     }
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.opentest4j:opentest4j:1.3.0")
 }
 
 intellijPlatform {

@@ -110,7 +110,16 @@ public final class HoneyAtRuleCompletionContributor extends CompletionContributo
                 addAll(scoped, HoneyAtRules.MEDIA_ORIENTATIONS, "orientation");
                 addAll(scoped, HoneyAtRules.MEDIA_TYPES, "media type");
             }
-            case "honey-center" -> addAll(scoped, HoneyAtRules.CENTER_AXES, "axis");
+            case "honey-center" -> {
+                for (HoneyAtRules.Mode mode : HoneyAtRules.CENTER_MODES) {
+                    String typeText = switch (mode.value()) {
+                        case "x" -> "= horizontal";
+                        case "y" -> "= vertical";
+                        default -> "mode";
+                    };
+                    scoped.addElement(LookupElementBuilder.create(mode.value()).withTypeText(typeText));
+                }
+            }
             case "honey-if" -> addAll(scoped, HoneyAtRules.IF_VALUES, "condition");
             default -> {
             }
@@ -157,7 +166,7 @@ public final class HoneyAtRuleCompletionContributor extends CompletionContributo
     /**
      * True when the caret is in a JS template literal, directly or through a CSS injection.
      */
-    private static boolean insideTemplateLiteral(Project project, PsiElement position) {
+    static boolean insideTemplateLiteral(Project project, PsiElement position) {
         if (PsiTreeUtil.getParentOfType(position, JSStringTemplateExpression.class, false) != null) {
             return true;
         }

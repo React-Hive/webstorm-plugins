@@ -92,19 +92,19 @@ Inside a styled/css template literal, typing `@` completes the honey at-rules:
 
 | Rule | Expands to |
 | --- | --- |
-| `@honey-media (…)` | breakpoint media query |
+| `@honey-media (…)` | `@media screen and (…)` built from `theme.breakpoints` |
 | `@honey-stack (…)` | `display:flex; flex-direction:column; gap` |
-| `@honey-inline (…)` | `display:flex; gap` |
-| `@honey-center (…)` | centering — `horizontal` \| `vertical` |
-| `@honey-if (…)` | `true` \| `false` |
-| `@honey-ellipsis` | `overflow; text-overflow:ellipsis` |
+| `@honey-inline (…)` | `display:flex; align-items:center; gap` |
+| `@honey-center (…)` | centering — `horizontal`, `vertical`, `block`, `inline`, or both axes when empty |
+| `@honey-if (…)` | the block when the condition is truthy |
+| `@honey-ellipsis` | `white-space:nowrap; overflow:hidden; text-overflow:ellipsis` |
 | `@honey-absolute-fill` | `position:absolute; inset:0` |
 
 Rules that take parameters insert the parens for you, and each item shows the arguments it accepts:
 
 ```
 honey-media (breakpoint[:up|:down], orientation, media type)
-honey-center (horizontal | vertical | (empty))
+honey-center (horizontal | vertical | block | inline)
 
 landscape    orientation
 screen       media type
@@ -116,11 +116,39 @@ Parameters complete as well:
 - `@honey-media` — breakpoint keys from your `theme.breakpoints` (`sm`, `sm:up`, `sm:down`, …), plus
   `portrait`/`landscape` and `all`/`print`/`screen`/`speech`. Several space-separated tokens are
   supported, and only the one under the caret completes.
-- `@honey-center` — `horizontal`, `vertical`.
+- `@honey-center` — `horizontal`, `vertical`, `block`, `inline`, and the aliases `x` and `y`.
 - `@honey-if` — `true`, `false`.
 
-Ctrl+Q (Quick Documentation) on any of them shows the resolved `@media (...)`, the breakpoint's value
-from your theme, and a reminder that a bare key means `:up`.
+### Documentation on hover
+
+Hover an `@honey-*` rule, or press Ctrl+Q on it, for what it does, its parameters, and — the useful
+part — **exactly what that rule compiles to**, worked out from your theme:
+
+```
+@honey-media (sm:up landscape) →
+@media screen and (min-width: 768px) and (orientation: landscape)
+
+@honey-stack (2) →
+display: flex; flex-direction: column; gap: 16px
+```
+
+Hovering a parameter explains just that token: a breakpoint shows its query and value, a gap its
+resolved size, a `@honey-center` mode its declarations, and a `@honey-if` condition whether the block
+is kept. The same documentation appears on completion items.
+
+The content is taken from honey-style's transformers, including the behaviour that surprises people:
+
+- **The media type is always emitted**, defaulting to `screen` — so a breakpoint compiles to
+  `@media screen and (min-width: …)`, never a bare `@media (min-width: …)`.
+- **Several breakpoints are an OR, not a range.** Each becomes its own query joined by a comma, so
+  `@honey-media (sm:up md:down)` matches every width. The same applies to a media type and an
+  orientation given without a breakpoint.
+- **No valid token drops the block.** An `@honey-media` whose tokens are all unknown compiles to
+  nothing, and its styles disappear.
+- **A gap in plain numbers is theme spacing**: `2` is `2 × spacings.base`, while `12px` is used as-is.
+
+Hover only claims css text. Inside a `${…}` interpolation — `@honey-if (${isActive})` — the variable
+keeps its own TypeScript documentation.
 
 ## Settings
 

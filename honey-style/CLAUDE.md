@@ -52,8 +52,8 @@ HoneyTemplateColorLineMarkerProvider   swatch for bare paths inside template lit
 HoneyColorGotoDeclarationHandler       Cmd+Click -> the property holding the value
 HoneyColorCompletionContributor        path completion with color swatches
 HoneyAtRuleCompletionContributor       @honey-* at-rules and their parameters
-HoneyAtRuleDocumentationProvider       Ctrl+Q docs for those completion items
-HoneyAtRules        at-rule metadata shared by completion and docs
+HoneyAtRuleDocumentationProvider       hover / Ctrl+Q docs for @honey-* rules and completion items
+HoneyAtRules        at-rule metadata, plus a port of honey's transformers for exact output
 HoneyBreakpoint     a theme.breakpoints entry, with its CSS value
 HoneyStyleSettings / HoneyStyleConfigurable   per-project settings
 ```
@@ -143,6 +143,62 @@ list as tail text, and a parameter item carries its category as type text - both
 while choosing. What was removed is the stuff that made the row unreadable on one line: the rule's
 expansion, and the resolved `min-width: 768px` plus a duplicate px value on every breakpoint. That
 detail lives in quick documentation, which has room for it.
+
+**One definition of "palette root", used everywhere.** 0.4.0 restricted palettes to a `colors`
+*property* of a theme object in `paletteRootName`, but `collect` tested `declaredName` against
+`PALETTE_ROOTS` directly and never called it - so the rule reached navigation and not indexing, and
+the deprecated standalone `const colors` kept being offered. Both paths now go through
+`paletteRootName`. Anything that decides what counts as theme data needs one helper, not two checks
+that happen to agree.
+
+**Hover docs show compiled output, so the port must track honey.** `HoneyAtRules.compileMedia` and
+`compile` are a port of the transformers in `honey-style/src/css/` - `create-media-at-rule-transformer.ts`,
+`at-rules/media-query.ts`, and the `transform-*-at-rule.ts` files - and `HoneyAtRuleCompileTest`
+pins their behaviour case by case. The non-obvious parts, all taken from the source: the media type
+is always emitted (`screen` by default); each breakpoint token is a separate query joined by `, `, an
+OR rather than a range; without a breakpoint, media type and orientation are separate queries too;
+no valid token drops the rule and its body; the direction comparison is case-sensitive; a bare-number
+gap is multiplied by `spacings.base` and anything with a unit passes through. When honey changes a
+transformer, change the port and the test together.
+
+**Editor documentation needs the target API, not the legacy hook.** The first hover implementation
+used `DocumentationProvider.getCustomDocumentationElement`, and hover showed nothing.
+`HoneyAtRuleHoverIntegrationTest` found why: `IdeDocumentationTargetProvider.documentationTargets`,
+the entry point both hover and Ctrl+Q use, never calls that hook - with it as the only registration,
+a logging probe inside it printed nothing across a full run. Editor positions therefore go through
+`HoneyAtRuleDocumentationTargetProvider` (the `platform.backend.documentation.targetProvider` EP).
+The legacy provider stays for completion items, which it does still serve.
+
+**Integration tests boot a real IDE.** `testFramework(TestFrameworkType.Platform)` runs
+`BasePlatformTestCase` tests headlessly against the local WebStorm - the first run takes several
+seconds. Prefer them for anything that depends on how the platform routes a request: that is what
+the unit tests missed several times in this plugin's history. The light fixture does not inject CSS
+into templates even with styled-components loaded, so injected-position behaviour is still
+unobserved; the target provider converts an injected position to the host first to keep that case
+on the tested path.
+
+**Popup width comes from the definition block.** Measured, not assumed: the popup calls
+`DocumentationEditorPane.getPreferredWidth()`, which takes the definition's width, clamped to
+300-900px (`DocumentationHtmlUtil`), and body text only nudges it up from 300px in proportion to its
+length - reaching 500px at about 1000 characters. Code blocks and section tables in the body are not
+measured at all. A short doc therefore sat at ~322px. Every rule's definition is two lines - the rule
+as written, then `→` and what it compiles to - which is the most useful thing to show first and
+puts the popup at 440-610px. `HoneyAtRuleDocWidthTest` measures this with the platform's own pane
+and fails if a rule drops back towards the floor. There is no plugin API or registry key for the
+width; a user can still drag the Ctrl+Q popup wider, up to 900px.
+
+**An interpolation is described, never evaluated.** `@honey-if (${disabled})` is decided when the
+style is built, but `isTruthyCondition` treats any non-empty text as truthy, so evaluating
+`${disabled}` would always report the block as kept. `compiledLine` says "decided at runtime"
+instead. `argsAfter` skips over `${...}` with brace counting, so the brace in `${` is not taken for
+the start of the rule's block.
+
+**Hover must not replace JS documentation.** `getCustomDocumentationElement` is consulted for every
+position, so `inCssText` accepts only a template's string part or the injected CSS, and rejects a
+leaf whose nearest `JSExpression` is anything other than the template - otherwise hovering
+`isActive` in `@honey-if (${isActive})` would show at-rule docs instead of the variable's type.
+Parameters are resolved within their rule (`paramDoc(rule, param)`), so `block` is only explained
+inside `@honey-center`.
 
 **Quick documentation for items with no PSI.** At-rule completion items are plain strings, so
 there is nothing for the documentation system to resolve. `HoneyAtRuleDocumentationProvider`
