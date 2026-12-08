@@ -192,7 +192,7 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
         if (written == null || compiled == null) {
             return null;
         }
-        Doc doc = new Doc().definition(escape(written) + "<br/>→ " + compiled);
+        Doc doc = new Doc().definition(escape(written) + "<br/>→ " + wrapDeclarations(compiled));
         return switch (rule) {
             case "honey-media" -> mediaBody(doc, project);
             case "honey-stack" -> gapBody(doc, project, "Lays the children out in a column.");
@@ -205,14 +205,56 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                     .section("Usage", "<code>@honey-if (${isActive}) { … }</code> — the condition is normally"
                             + " an interpolation, evaluated when the style is built.")
                     .build();
+            case "honey-grid" -> gridBody(doc, project);
             case "honey-ellipsis" -> doc
-                    .content("Truncates overflowing text on one line, with an ellipsis. Takes no parameters.")
+                    .content("Truncates overflowing text with an ellipsis.")
+                    .section("Lines", "<i>none</i> → one line: " + code(HoneyAtRules.ELLIPSIS_SINGLE_LINE)
+                            + "<br/><code>3</code> → wraps, then clamps to three lines: "
+                            + code(HoneyAtRules.compile("honey-ellipsis", "3", List.of(), null)))
+                    .section("Invalid", "Anything but a positive whole number falls back to one line, with a"
+                            + " warning in development builds.")
                     .build();
             case "honey-absolute-fill" -> doc
                     .content("Positions the element to fill its nearest positioned ancestor. Takes no parameters.")
                     .build();
+            case "honey-visually-hidden" -> doc
+                    .content("Hides the element visually while keeping it readable by screen readers — for skip"
+                            + " links, icon-button labels and form labels the design leaves out. Takes no"
+                            + " parameters.")
+                    .section("Why not display: none", "<code>display: none</code> and"
+                            + " <code>visibility: hidden</code> hide the content from screen readers too.")
+                    .section("Revealing it", "The block form keeps nested rules after the generated"
+                            + " declarations, so <code>&amp;:focus-visible { … }</code> can show a skip link. Undo"
+                            + " every declaration there, not just <code>position</code>.")
+                    .build();
             default -> null;
         };
+    }
+
+    /**
+     * Breaks a long declaration list after a {@code ;} so the definition stays inside the popup's
+     * 900px cap: it is a {@code <pre>}, so an overlong line scrolls instead of wrapping. Continuation
+     * lines are indented past the arrow. Media queries contain no {@code ; } and stay on one line.
+     */
+    static String wrapDeclarations(String compiled) {
+        String[] parts = compiled.split("; ");
+        StringBuilder html = new StringBuilder(parts[0]);
+        int width = visibleLength(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            int next = visibleLength(parts[i]);
+            if (width + 2 + next > MAX_DEFINITION_CHARS) {
+                html.append(";<br/>  ").append(parts[i]);
+                width = next;
+            } else {
+                html.append("; ").append(parts[i]);
+                width += 2 + next;
+            }
+        }
+        return html.toString();
+    }
+
+    private static int visibleLength(String html) {
+        return html.replaceAll("<[^>]+>", "").replaceAll("&[a-z]+;", "x").length();
     }
 
     private static @Nullable String syntax(String rule) {
@@ -222,15 +264,20 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
             case "honey-inline" -> "@honey-inline (gap) { … }";
             case "honey-center" -> "@honey-center (mode);";
             case "honey-if" -> "@honey-if (condition) { … }";
+            case "honey-grid" -> "@honey-grid (columns, gap);";
             case "honey-ellipsis" -> "@honey-ellipsis;";
             case "honey-absolute-fill" -> "@honey-absolute-fill;";
+            case "honey-visually-hidden" -> "@honey-visually-hidden;";
             default -> null;
         };
     }
 
+    /** About 650px of the definition's monospace font, leaving room for the popup's padding. */
+    private static final int MAX_DEFINITION_CHARS = 72;
+
     private static String tail(String rule) {
         return switch (rule) {
-            case "honey-center", "honey-ellipsis", "honey-absolute-fill" -> ";";
+            case "honey-center", "honey-grid", "honey-ellipsis", "honey-absolute-fill", "honey-visually-hidden" -> ";";
             default -> " { … }";
         };
     }
@@ -248,8 +295,11 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                 case "honey-inline" -> "display: flex; align-items: center; gap: <i>gap</i>";
                 case "honey-center" -> escape(HoneyAtRules.CENTER_DEFAULT);
                 case "honey-if" -> "the block when the condition is truthy, nothing otherwise";
-                case "honey-ellipsis" -> "white-space: nowrap; overflow: hidden; text-overflow: ellipsis";
+                case "honey-grid" -> "display: grid; grid-template-columns: repeat(<i>columns</i>, minmax(0, 1fr));"
+                        + " gap: <i>gap</i>";
+                case "honey-ellipsis" -> escape(HoneyAtRules.ELLIPSIS_SINGLE_LINE);
                 case "honey-absolute-fill" -> "position: absolute; inset: 0";
+                case "honey-visually-hidden" -> escape(HoneyAtRules.VISUALLY_HIDDEN);
                 default -> null;
             };
         }
@@ -272,6 +322,8 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
             case "honey-media" -> "nothing — no valid token, so the rule <b>and its block</b> are dropped";
             case "honey-stack", "honey-inline" -> "gap: " + escape(param) + " × <code>spacings.base</code>,"
                     + " which is not in the theme";
+            case "honey-grid" -> "a grid whose gap is a multiple of <code>spacings.base</code>, which is not in"
+                    + " the theme";
             default -> null;
         };
     }
@@ -284,7 +336,9 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                         + "Both use the breakpoint's value unchanged.")
                 .section("Orientation", "<code>portrait</code>, <code>landscape</code>")
                 .section("Media type", "<code>all</code>, <code>print</code>, <code>screen</code>,"
-                        + " <code>speech</code> — <code>screen</code> when omitted");
+                        + " <code>speech</code> — <code>screen</code> when omitted")
+                .section("Features", mediaKeywordList()
+                        + "<br/>They narrow every query; on their own they make a <code>screen</code> query.");
         if (!breakpoints.isEmpty()) {
             StringBuilder list = new StringBuilder();
             for (HoneyBreakpoint breakpoint : breakpoints) {
@@ -301,6 +355,46 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                         + " <b>OR</b>. <code>sm:up md:down</code> is not a range; it matches every width.")
                 .section("Unknown tokens", "Skipped, with a warning in development builds. With no valid"
                         + " token at all, the rule and its whole block are dropped.")
+                .build();
+    }
+
+    private static String mediaKeywordList() {
+        StringBuilder list = new StringBuilder();
+        for (HoneyAtRules.MediaKeyword keyword : HoneyAtRules.MEDIA_KEYWORDS) {
+            if (!list.isEmpty()) {
+                list.append("<br/>");
+            }
+            list.append("<code>").append(keyword.value()).append("</code> → ")
+                    .append(code(mediaKeywordQuery(keyword)));
+        }
+        return list.toString();
+    }
+
+    /** The features a keyword adds, as they appear in the query: {@code (hover: hover) and (pointer: fine)}. */
+    private static String mediaKeywordQuery(HoneyAtRules.MediaKeyword keyword) {
+        String query = HoneyAtRules.compileMedia(keyword.value(), List.of());
+        return query == null ? "" : query.substring("@media screen and ".length());
+    }
+
+    private static String gridBody(Doc doc, Project project) {
+        Double base = HoneyThemeService.getInstance(project).getSpacingBase();
+        String gap = "Optional, last. As in <code>@honey-stack</code>, a bare number is a multiple of"
+                + " <code>spacings.base</code>";
+        if (base != null) {
+            gap += " — <code>2</code> → <code>" + HoneyAtRules.resolveGap("2", base) + "</code>";
+        }
+        gap += "; a value with a unit is used as-is.";
+        return doc
+                .content("Lays the children out on a grid of equal columns.")
+                .section("Columns", "<code>(3)</code> → " + code("repeat(3, minmax(0, 1fr))") + "<br/>"
+                        + "<code>minmax(0, 1fr)</code> keeps long content from widening one column.")
+                .section("Responsive", "<code>(auto-fill, 200px)</code> → "
+                        + code("repeat(auto-fill, minmax(200px, 1fr))") + "<br/>"
+                        + "As many columns as fit, each at least the given width. A comma inside a function,"
+                        + " as in <code>min(100%, 200px)</code>, stays part of the width.")
+                .section("Gap", gap)
+                .section("Invalid", "Anything else leaves only <code>display: grid</code>, with a warning in"
+                        + " development builds.")
                 .build();
     }
 
@@ -350,11 +444,31 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                                 : escape(param.trim()) + " × <code>spacings.base</code>.")
                         .build();
             }
+            case "honey-grid" -> gridModeDoc(param);
+            case "honey-ellipsis" -> HoneyAtRules.isPositiveInteger(param) ? new Doc()
+                    .definition("-webkit-line-clamp: " + param)
+                    .content("Clamps the text to " + param + (param.equals("1") ? " line" : " lines")
+                            + ", ending in an ellipsis.")
+                    .build() : null;
             case "honey-if" -> new Doc()
                     .definition("@honey-if (" + escape(param) + ")")
                     .content(HoneyAtRules.isTruthyCondition(param)
                             ? "Truthy — the block is kept."
                             : "Falsy — the block is dropped.")
+                    .build();
+            default -> null;
+        };
+    }
+
+    private static @Nullable String gridModeDoc(String mode) {
+        return switch (mode) {
+            case "auto-fill" -> new Doc().definition("repeat(auto-fill, minmax(<i>min</i>, 1fr))")
+                    .content("As many columns as fit. When there are too few items to fill the row, the empty"
+                            + " columns keep their space.")
+                    .build();
+            case "auto-fit" -> new Doc().definition("repeat(auto-fit, minmax(<i>min</i>, 1fr))")
+                    .content("As many columns as fit. When there are too few items to fill the row, the empty"
+                            + " columns collapse and the items stretch across it.")
                     .build();
             default -> null;
         };
@@ -369,6 +483,11 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
             return new Doc().definition("media type " + param)
                     .content("Restricts the query to the <code>" + param + "</code> media type.").build();
         }
+        HoneyAtRules.MediaKeyword keyword = HoneyAtRules.mediaKeyword(param);
+        if (keyword != null) {
+            return new Doc().definition(escape(mediaKeywordQuery(keyword)))
+                    .content("Applies when " + keyword.description() + ".").build();
+        }
         return breakpointDoc(param, project);
     }
 
@@ -377,6 +496,9 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
         String media = mediaParamDoc(key, project);
         if (media != null) {
             return media;
+        }
+        if (HoneyAtRules.GRID_MODES.contains(key)) {
+            return gridModeDoc(key);
         }
         HoneyAtRules.Mode mode = HoneyAtRules.centerMode(key);
         return mode == null ? null : paramDoc("honey-center", key, project);

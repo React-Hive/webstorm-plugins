@@ -134,9 +134,10 @@ is done on text before the caret rather than on PSI, because the injected CSS tr
 `@honey-*` rule is an error node.
 
 **The at-rule list is built in; breakpoints are not.** At-rule names are the library's API surface
-and are versioned with it, so they live in `AT_RULES`. Breakpoint keys are project configuration and
-are read from `theme.breakpoints` by the indexer, exactly like colors. Adding a rule upstream means
-adding a line to `AT_RULES`.
+and are versioned with it, so they live in `HoneyAtRules.ALL`. Breakpoint keys are project configuration
+and are read from `theme.breakpoints` by the indexer, exactly like colors. Adding a rule upstream means
+adding a line to `ALL`, a `compile` case, and its cases in the documentation provider's `ruleDoc`,
+`syntax`, `tail` and `compiledLine` switches.
 
 **Completion rows show accepted arguments, nothing more.** An at-rule item carries its parameter
 list as tail text, and a parameter item carries its category as type text - both are what you need
@@ -158,7 +159,13 @@ pins their behaviour case by case. The non-obvious parts, all taken from the sou
 is always emitted (`screen` by default); each breakpoint token is a separate query joined by `, `, an
 OR rather than a range; without a breakpoint, media type and orientation are separate queries too;
 no valid token drops the rule and its body; the direction comparison is case-sensitive; a bare-number
-gap is multiplied by `spacings.base` and anything with a unit passes through. When honey changes a
+gap is multiplied by `spacings.base` and anything with a unit passes through. The feature keywords
+(`MEDIA_KEYWORDS`: `dark`, `light`, `reduced-motion`, `hover`) are checked after orientation and media
+type, merge with the last one winning, are written after the orientation in honey's fixed order
+(`MEDIA_FEATURE_ORDER`), and on their own make a single `screen` query. A line or column count is
+`isPositiveInteger` - honey's `isPositiveIntegerParam` - and `@honey-grid` splits its arguments on
+top-level commas only. `VISUALLY_HIDDEN` shows `padding: 0px`, because honey's spacing pass runs
+after the transformer. When honey changes a
 transformer, change the port and the test together.
 
 **Editor documentation needs the target API, not the legacy hook.** The first hover implementation
@@ -185,7 +192,9 @@ measured at all. A short doc therefore sat at ~322px. Every rule's definition is
 as written, then `→` and what it compiles to - which is the most useful thing to show first and
 puts the popup at 440-610px. `HoneyAtRuleDocWidthTest` measures this with the platform's own pane
 and fails if a rule drops back towards the floor. There is no plugin API or registry key for the
-width; a user can still drag the Ctrl+Q popup wider, up to 900px.
+width; a user can still drag the Ctrl+Q popup wider, up to 900px. The cap cuts the other way too: the definition is a `<pre>`, so a line wider than 900px scrolls
+sideways instead of wrapping. `wrapDeclarations` breaks a long declaration list after a `;`
+(`@honey-visually-hidden` was 1242px), and `testNoDefinitionIsWiderThanThePopupCap` checks every rule.
 
 **An interpolation is described, never evaluated.** `@honey-if (${disabled})` is decided when the
 style is built, but `isTruthyCondition` treats any non-empty text as truthy, so evaluating

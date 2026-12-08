@@ -38,6 +38,16 @@
 
 
     <change-notes><![CDATA[
+        <h4>0.6.0</h4>
+        <ul>
+            <li>Completion and hover documentation for honey-style's new at-rules:
+                <code>@honey-grid</code>, <code>@honey-visually-hidden</code>, and
+                <code>@honey-ellipsis (n)</code> for multi-line clamping.</li>
+            <li><code>@honey-media</code> completes and explains the <code>dark</code>,
+                <code>light</code>, <code>reduced-motion</code> and <code>hover</code> features, and
+                its documentation shows the query they compile to.</li>
+            <li><code>@honey-grid</code> completes <code>auto-fill</code> and <code>auto-fit</code>.</li>
+        </ul>
         <h4>0.5.0</h4>
         <ul>
             <li>Documentation on hover for <code>@honey-*</code> rules, showing exactly what the rule

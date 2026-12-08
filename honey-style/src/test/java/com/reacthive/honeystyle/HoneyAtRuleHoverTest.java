@@ -41,6 +41,10 @@ public class HoneyAtRuleHoverTest {
     public void gapAndModeParameters() {
         assertTarget("honey-stack", "0.5", null, hover("@honey-stack (0.5) {", "0.5", 1));
         assertTarget("honey-center", "block", null, hover("@honey-center(block);", "block", 2));
+        assertTarget("honey-grid", "auto-fit", null, hover("@honey-grid (auto-fit, 200px);", "auto-fit", 5));
+        assertTarget("honey-ellipsis", "3", null, hover("@honey-ellipsis (3);", "3", 0));
+        assertTarget("honey-media", "reduced-motion", null,
+                hover("@honey-media (sm reduced-motion) {", "reduced-motion", 8));
     }
 
     @Test

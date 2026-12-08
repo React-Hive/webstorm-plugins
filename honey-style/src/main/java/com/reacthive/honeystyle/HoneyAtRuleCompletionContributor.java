@@ -109,6 +109,14 @@ public final class HoneyAtRuleCompletionContributor extends CompletionContributo
                 }
                 addAll(scoped, HoneyAtRules.MEDIA_ORIENTATIONS, "orientation");
                 addAll(scoped, HoneyAtRules.MEDIA_TYPES, "media type");
+                for (HoneyAtRules.MediaKeyword keyword : HoneyAtRules.MEDIA_KEYWORDS) {
+                    scoped.addElement(LookupElementBuilder.create(keyword.value()).withTypeText("feature"));
+                }
+            }
+            case "honey-grid" -> {
+                if (!typedParams.contains(",")) {
+                    addAll(scoped, HoneyAtRules.GRID_MODES, "responsive columns");
+                }
             }
             case "honey-center" -> {
                 for (HoneyAtRules.Mode mode : HoneyAtRules.CENTER_MODES) {

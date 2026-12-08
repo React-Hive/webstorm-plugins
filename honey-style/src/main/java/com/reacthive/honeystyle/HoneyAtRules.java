@@ -4,8 +4,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -30,7 +32,7 @@ public final class HoneyAtRules {
 
     public static final List<AtRule> ALL = List.of(
             new AtRule("honey-media", true,
-                    "breakpoint[:up|:down], orientation, media type",
+                    "breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover",
                     "a media query built from theme.breakpoints"),
             new AtRule("honey-stack", true, "gap (optional)",
                     "display: flex; flex-direction: column; gap"),
@@ -40,14 +42,46 @@ public final class HoneyAtRules {
                     "display: flex; align-items: center; justify-content: center"),
             new AtRule("honey-if", true, "condition",
                     "the block when the condition is truthy, nothing otherwise"),
-            new AtRule("honey-ellipsis", false, "",
-                    "white-space: nowrap; overflow: hidden; text-overflow: ellipsis"),
+            new AtRule("honey-grid", true, "columns | auto-fill, min | auto-fit, min (optional), gap (optional)",
+                    "display: grid; grid-template-columns; gap"),
+            new AtRule("honey-ellipsis", true, "lines (optional)",
+                    "white-space: nowrap; overflow: hidden; text-overflow: ellipsis, or a line clamp"),
             new AtRule("honey-absolute-fill", false, "",
-                    "position: absolute; inset: 0"));
+                    "position: absolute; inset: 0"),
+            new AtRule("honey-visually-hidden", false, "",
+                    "hides the element visually, keeping it readable by screen readers"));
 
     public static final List<String> MEDIA_ORIENTATIONS = List.of("portrait", "landscape");
     public static final List<String> MEDIA_TYPES = List.of("all", "print", "screen", "speech");
     public static final List<String> BREAKPOINT_DIRECTIONS = List.of("up", "down");
+
+    /**
+     * A user-preference or input-capability keyword and the media features it adds to every query.
+     *
+     * @param value       the token written in the parentheses
+     * @param features    media feature name to value
+     * @param description what the keyword targets, for documentation
+     */
+    public record MediaKeyword(@NotNull String value,
+                               @NotNull Map<String, String> features,
+                               @NotNull String description) {
+    }
+
+    /** Mirrors {@code MEDIA_FEATURE_TOKENS} in {@code create-media-at-rule-transformer.ts}. */
+    public static final List<MediaKeyword> MEDIA_KEYWORDS = List.of(
+            new MediaKeyword("dark", Map.of("prefers-color-scheme", "dark"),
+                    "the user prefers a dark color scheme"),
+            new MediaKeyword("light", Map.of("prefers-color-scheme", "light"),
+                    "the user prefers a light color scheme"),
+            new MediaKeyword("reduced-motion", Map.of("prefers-reduced-motion", "reduce"),
+                    "the user asked the system to minimise animation"),
+            new MediaKeyword("hover", Map.of("hover", "hover", "pointer", "fine"),
+                    "the primary pointer is precise and can hover — a mouse or trackpad, not a touch screen"
+                            + " that emulates hover on tap"));
+
+    /** The order {@code mediaQuery} in {@code media-query.ts} writes the keyword features in. */
+    private static final List<String> MEDIA_FEATURE_ORDER =
+            List.of("prefers-color-scheme", "prefers-reduced-motion", "hover", "pointer");
 
     /** {@code isBreakpointToken} in honey: a letters-only key with an optional direction. */
     private static final Pattern BREAKPOINT_TOKEN = Pattern.compile("(?i)[a-z]+(:up|:down)?");
@@ -73,7 +107,37 @@ public final class HoneyAtRules {
             new Mode("y", "display: flex; align-items: center"));
     public static final List<String> IF_VALUES = List.of("true", "false");
 
+    /** {@code @honey-grid}'s responsive modes: as many columns as fit, each at least the given width. */
+    public static final List<String> GRID_MODES = List.of("auto-fill", "auto-fit");
+
+    /** {@code isPositiveIntegerParam} in honey: a line or column count, in plain digits. */
+    private static final Pattern POSITIVE_INTEGER = Pattern.compile("[1-9]\\d*");
+
+    /** {@code @honey-ellipsis} with no parameter, or with one that is not a line count. */
+    public static final String ELLIPSIS_SINGLE_LINE = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis";
+
+    /**
+     * Mirrors {@code transform-visually-hidden-at-rule.ts}. The spacing pass that runs after it turns
+     * {@code padding: 0} into {@code 0px}.
+     */
+    public static final String VISUALLY_HIDDEN = "position: absolute; width: 1px; height: 1px; margin: -1px; "
+            + "padding: 0px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0";
+
     private HoneyAtRules() {
+    }
+
+    public static @Nullable MediaKeyword mediaKeyword(@Nullable String value) {
+        for (MediaKeyword keyword : MEDIA_KEYWORDS) {
+            if (keyword.value().equals(value)) {
+                return keyword;
+            }
+        }
+        return null;
+    }
+
+    /** Whether a parameter is a line or column count, as {@code isPositiveIntegerParam} decides. */
+    public static boolean isPositiveInteger(@NotNull String param) {
+        return POSITIVE_INTEGER.matcher(param).matches();
     }
 
     public static @Nullable Mode centerMode(@Nullable String value) {
@@ -131,6 +195,8 @@ public final class HoneyAtRules {
      * can show exactly what a rule compiles to. Each breakpoint token becomes its own query and the
      * queries are joined with {@code ", "} - an OR - with orientation and media type applied to every
      * one. Without a breakpoint, a media type and an orientation are separate queries, also an OR.
+     * Keywords such as {@code dark} narrow every query; on their own they make one {@code screen}
+     * query, so a keyword alone does not drop the rule.
      *
      * @param args the text inside the parentheses
      * @return the {@code @media} query, or {@code null} when honey would drop the rule and its block
@@ -138,6 +204,7 @@ public final class HoneyAtRules {
     public static @Nullable String compileMedia(@NotNull String args, @NotNull List<HoneyBreakpoint> breakpoints) {
         String orientation = null;
         String mediaType = null;
+        Map<String, String> features = new HashMap<>();
         List<String> widths = new ArrayList<>();
         for (String token : args.trim().split("\\s+")) {
             if (token.isEmpty()) {
@@ -149,6 +216,11 @@ public final class HoneyAtRules {
             }
             if (MEDIA_TYPES.contains(token)) {
                 mediaType = token;
+                continue;
+            }
+            MediaKeyword keyword = mediaKeyword(token);
+            if (keyword != null) {
+                features.putAll(keyword.features());
                 continue;
             }
             if (!BREAKPOINT_TOKEN.matcher(token).matches()) {
@@ -168,26 +240,38 @@ public final class HoneyAtRules {
         List<String> queries = new ArrayList<>();
         if (!widths.isEmpty()) {
             for (String width : widths) {
-                queries.add(query(mediaType, width, orientation));
+                queries.add(query(mediaType, width, orientation, features));
             }
         } else {
             if (mediaType != null) {
-                queries.add(query(mediaType, null, null));
+                queries.add(query(mediaType, null, null, features));
             }
             if (orientation != null) {
-                queries.add(query(null, null, orientation));
+                queries.add(query(null, null, orientation, features));
+            }
+            if (queries.isEmpty() && !features.isEmpty()) {
+                queries.add(query(null, null, null, features));
             }
         }
         return queries.isEmpty() ? null : "@media " + String.join(", ", queries);
     }
 
-    private static String query(@Nullable String mediaType, @Nullable String width, @Nullable String orientation) {
+    private static String query(@Nullable String mediaType,
+                                @Nullable String width,
+                                @Nullable String orientation,
+                                @NotNull Map<String, String> features) {
         StringBuilder query = new StringBuilder(mediaType == null ? "screen" : mediaType);
         if (width != null) {
             query.append(" and (").append(width).append(')');
         }
         if (orientation != null) {
             query.append(" and (orientation: ").append(orientation).append(')');
+        }
+        for (String feature : MEDIA_FEATURE_ORDER) {
+            String value = features.get(feature);
+            if (value != null) {
+                query.append(" and (").append(feature).append(": ").append(value).append(')');
+            }
         }
         return query.toString();
     }
@@ -224,10 +308,62 @@ public final class HoneyAtRules {
                 yield mode == null ? CENTER_DEFAULT : mode.output();
             }
             case "honey-if" -> isTruthyCondition(param) ? "the block, unchanged" : "nothing - the block is dropped";
-            case "honey-ellipsis" -> "white-space: nowrap; overflow: hidden; text-overflow: ellipsis";
+            case "honey-grid" -> compileGrid(param, spacingBase);
+            case "honey-ellipsis" -> isPositiveInteger(param)
+                    ? "display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: " + param
+                    + "; overflow: hidden"
+                    : ELLIPSIS_SINGLE_LINE;
             case "honey-absolute-fill" -> "position: absolute; inset: 0";
+            case "honey-visually-hidden" -> VISUALLY_HIDDEN;
             default -> null;
         };
+    }
+
+    /**
+     * A port of {@code transform-grid-at-rule.ts}: a column count or a responsive mode with its
+     * minimum width, then an optional gap. Anything it cannot read leaves only {@code display: grid}.
+     *
+     * @return the declarations, or {@code null} when a bare-number gap has no spacing base
+     */
+    private static @Nullable String compileGrid(String param, @Nullable Double spacingBase) {
+        String base = "display: grid";
+        if (param.isEmpty()) {
+            return base;
+        }
+        List<String> parts = splitTopLevelCommas(param);
+        String first = parts.getFirst();
+        String columns;
+        String gap;
+        if (isPositiveInteger(first)) {
+            columns = "repeat(" + first + ", minmax(0, 1fr))";
+            gap = parts.size() > 1 ? parts.get(1) : "";
+        } else if (GRID_MODES.contains(first) && parts.size() > 1 && !parts.get(1).isEmpty()) {
+            columns = "repeat(" + first + ", minmax(" + parts.get(1) + ", 1fr))";
+            gap = parts.size() > 2 ? parts.get(2) : "";
+        } else {
+            return base;
+        }
+        return withGap(base + "; grid-template-columns: " + columns, gap, spacingBase);
+    }
+
+    /** {@code splitTopLevelCommas} in honey: a comma inside {@code min(100%, 200px)} is not a separator. */
+    static @NotNull List<String> splitTopLevelCommas(@NotNull String input) {
+        List<String> parts = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+            if (ch == '(') {
+                depth++;
+            } else if (ch == ')') {
+                depth--;
+            } else if (ch == ',' && depth == 0) {
+                parts.add(input.substring(start, i).trim());
+                start = i + 1;
+            }
+        }
+        parts.add(input.substring(start).trim());
+        return parts;
     }
 
     private static @Nullable String withGap(String base, String param, @Nullable Double spacingBase) {

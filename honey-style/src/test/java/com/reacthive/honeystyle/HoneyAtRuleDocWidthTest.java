@@ -50,7 +50,7 @@ public class HoneyAtRuleDocWidthTest extends BasePlatformTestCase {
 
     public void testRulesWithSomethingToSayAreWellAboveTheFloor() {
         for (String rule : new String[]{"honey-media", "honey-stack", "honey-inline", "honey-center", "honey-if",
-                "honey-ellipsis"}) {
+                "honey-ellipsis", "honey-grid", "honey-visually-hidden"}) {
             int width = width(rule, null);
             assertTrue(rule + " is " + width + "px, barely above the " + FLOOR + "px floor", width >= 400);
         }
@@ -61,6 +61,55 @@ public class HoneyAtRuleDocWidthTest extends BasePlatformTestCase {
         assertTrue(width("honey-if", "${disabled}") > FLOOR);
         width("honey-stack", "2");
         width("honey-absolute-fill", null);
+        assertTrue(width("honey-grid", "auto-fill, 200px") >= 400);
+        assertTrue(width("honey-media", "sm:up dark") >= 500);
+    }
+
+    public void testTheNewRulesShowWhatTheyCompileTo() {
+        assertRenders("honey-grid", "3, 2", "repeat(3, minmax(0, 1fr))");
+        assertRenders("honey-grid", "3, 2", "gap: 16px");
+        assertRenders("honey-ellipsis", "2", "-webkit-line-clamp: 2");
+        assertRenders("honey-visually-hidden", null, "clip-path: inset(50%)");
+        assertRenders("honey-media", "dark", "@media screen and (prefers-color-scheme: dark)");
+    }
+
+    public void testKeywordAndGridModeParametersAreExplained() {
+        String dark = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-media", "dark", null), getProject());
+        assertNotNull(dark);
+        assertTrue(dark, dark.contains("(prefers-color-scheme: dark)"));
+
+        String autoFit = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-grid", "auto-fit", null), getProject());
+        assertNotNull(autoFit);
+        assertTrue(autoFit, autoFit.contains("collapse"));
+
+        assertNull("a non-count ellipsis parameter has nothing to explain", HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-ellipsis", "wide", null), getProject()));
+    }
+
+    public void testNoDefinitionIsWiderThanThePopupCap() {
+        for (HoneyAtRules.AtRule rule : HoneyAtRules.ALL) {
+            int width = width(rule.name(), null);
+            assertTrue(rule.name() + " is " + width + "px, over the 900px cap, so its definition scrolls",
+                    width <= 900);
+        }
+        assertTrue(width("honey-ellipsis", "3") <= 900);
+        assertTrue(width("honey-grid", "auto-fit, min(100%, 12rem), 2") <= 900);
+    }
+
+    public void testLongDeclarationListsBreakAfterASemicolon() {
+        String wrapped = HoneyAtRuleDocumentationProvider.wrapDeclarations(HoneyAtRules.VISUALLY_HIDDEN);
+        assertTrue(wrapped, wrapped.contains(";<br/>  "));
+        assertEquals("a short list stays on one line", "position: absolute; inset: 0",
+                HoneyAtRuleDocumentationProvider.wrapDeclarations("position: absolute; inset: 0"));
+    }
+
+    private void assertRenders(String rule, String args, String expected) {
+        String html = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget(rule, null, args), getProject());
+        assertNotNull(rule + " rendered nothing", html);
+        assertTrue(html, html.contains(expected));
     }
 
     public void testTheCompiledOutputUsesTheTheme() {

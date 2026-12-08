@@ -92,18 +92,20 @@ Inside a styled/css template literal, typing `@` completes the honey at-rules:
 
 | Rule | Expands to |
 | --- | --- |
-| `@honey-media (…)` | `@media screen and (…)` built from `theme.breakpoints` |
+| `@honey-media (…)` | `@media screen and (…)` built from `theme.breakpoints`, plus `dark`, `light`, `reduced-motion`, `hover` |
 | `@honey-stack (…)` | `display:flex; flex-direction:column; gap` |
 | `@honey-inline (…)` | `display:flex; align-items:center; gap` |
 | `@honey-center (…)` | centering — `horizontal`, `vertical`, `block`, `inline`, or both axes when empty |
 | `@honey-if (…)` | the block when the condition is truthy |
-| `@honey-ellipsis` | `white-space:nowrap; overflow:hidden; text-overflow:ellipsis` |
+| `@honey-grid (…)` | `display:grid` with equal columns — `(3)`, `(3, 2)`, `(auto-fill, 200px)`, `(auto-fit, 12rem, 2)` |
+| `@honey-ellipsis` | `white-space:nowrap; overflow:hidden; text-overflow:ellipsis` — `(3)` clamps to three lines |
 | `@honey-absolute-fill` | `position:absolute; inset:0` |
+| `@honey-visually-hidden` | hidden on screen, still read by screen readers |
 
 Rules that take parameters insert the parens for you, and each item shows the arguments it accepts:
 
 ```
-honey-media (breakpoint[:up|:down], orientation, media type)
+honey-media (breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover)
 honey-center (horizontal | vertical | block | inline)
 
 landscape    orientation
@@ -114,9 +116,11 @@ sm:up
 Parameters complete as well:
 
 - `@honey-media` — breakpoint keys from your `theme.breakpoints` (`sm`, `sm:up`, `sm:down`, …), plus
-  `portrait`/`landscape` and `all`/`print`/`screen`/`speech`. Several space-separated tokens are
+  `portrait`/`landscape`, `all`/`print`/`screen`/`speech`, and the features `dark`, `light`,
+  `reduced-motion` and `hover`. Several space-separated tokens are
   supported, and only the one under the caret completes.
 - `@honey-center` — `horizontal`, `vertical`, `block`, `inline`, and the aliases `x` and `y`.
+- `@honey-grid` — `auto-fill`, `auto-fit` as the first argument.
 - `@honey-if` — `true`, `false`.
 
 ### Documentation on hover
@@ -130,11 +134,14 @@ part — **exactly what that rule compiles to**, worked out from your theme:
 
 @honey-stack (2) →
 display: flex; flex-direction: column; gap: 16px
+
+@honey-media (dark) →
+@media screen and (prefers-color-scheme: dark)
 ```
 
 Hovering a parameter explains just that token: a breakpoint shows its query and value, a gap its
-resolved size, a `@honey-center` mode its declarations, and a `@honey-if` condition whether the block
-is kept. The same documentation appears on completion items.
+resolved size, a `@honey-center` mode its declarations, a media feature such as `hover` the query it adds,
+a `@honey-grid` mode how it fills the row, and a `@honey-if` condition whether the block is kept. The same documentation appears on completion items.
 
 The content is taken from honey-style's transformers, including the behaviour that surprises people:
 
@@ -144,7 +151,11 @@ The content is taken from honey-style's transformers, including the behaviour th
   `@honey-media (sm:up md:down)` matches every width. The same applies to a media type and an
   orientation given without a breakpoint.
 - **No valid token drops the block.** An `@honey-media` whose tokens are all unknown compiles to
-  nothing, and its styles disappear.
+  nothing, and its styles disappear. A feature on its own is valid: `(dark)` is a `screen` query.
+- **`hover` also requires a fine pointer**: `(hover: hover) and (pointer: fine)`, because touch
+  screens that emulate hover on tap report `(hover: hover)` too.
+- **An invalid count falls back quietly.** `@honey-ellipsis (0)` truncates to one line, and an
+  unreadable `@honey-grid` leaves only `display: grid`.
 - **A gap in plain numbers is theme spacing**: `2` is `2 × spacings.base`, while `12px` is used as-is.
 
 Hover only claims css text. Inside a `${…}` interpolation — `@honey-if (${isActive})` — the variable

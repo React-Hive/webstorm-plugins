@@ -70,6 +70,77 @@ public class HoneyAtRuleCompileTest {
     }
 
     @Test
+    public void keywordsNarrowEveryQueryAfterTheOrientation() {
+        assertEquals("@media screen and (min-width: 768px) and (prefers-color-scheme: dark)", media("sm:up dark"));
+        assertEquals("@media screen and (min-width: 768px) and (orientation: landscape) and (hover: hover)"
+                + " and (pointer: fine)", media("hover sm landscape"));
+        assertEquals("@media screen and (min-width: 768px) and (prefers-reduced-motion: reduce),"
+                + " screen and (max-width: 992px) and (prefers-reduced-motion: reduce)",
+                media("sm:up md:down reduced-motion"));
+    }
+
+    @Test
+    public void aKeywordAloneIsAScreenQueryNotADroppedRule() {
+        assertEquals("@media screen and (prefers-color-scheme: dark)", media("dark"));
+        assertEquals("@media screen and (hover: hover) and (pointer: fine)", media("hover"));
+        assertEquals("@media print and (prefers-color-scheme: light)", media("print light"));
+        assertEquals("@media print and (prefers-color-scheme: dark), screen and (orientation: landscape)"
+                + " and (prefers-color-scheme: dark)", media("print landscape dark"));
+    }
+
+    @Test
+    public void keywordsAreWrittenInHoneysOrderAndTheLastColorSchemeWins() {
+        assertEquals("@media screen and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)",
+                media("reduced-motion dark"));
+        assertEquals("@media screen and (prefers-color-scheme: light)", media("dark light"));
+        assertNull("keywords are case-sensitive, like orientation", media("Dark"));
+    }
+
+    @Test
+    public void compilesGrid() {
+        assertEquals("display: grid", HoneyAtRules.compile("honey-grid", "", THEME, 8d));
+        assertEquals("display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))",
+                HoneyAtRules.compile("honey-grid", "3", THEME, 8d));
+        assertEquals("display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px",
+                HoneyAtRules.compile("honey-grid", "3, 2", THEME, 8d));
+        assertEquals("display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr))",
+                HoneyAtRules.compile("honey-grid", "auto-fill, 200px", THEME, 8d));
+        assertEquals("display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));"
+                        + " gap: 1rem",
+                HoneyAtRules.compile("honey-grid", "auto-fit, min(100%, 12rem), 1rem", THEME, 8d));
+    }
+
+    @Test
+    public void anInvalidGridLeavesOnlyDisplayGrid() {
+        assertEquals("display: grid", HoneyAtRules.compile("honey-grid", "0", THEME, 8d));
+        assertEquals("display: grid", HoneyAtRules.compile("honey-grid", "auto-fill", THEME, 8d));
+        assertEquals("display: grid", HoneyAtRules.compile("honey-grid", "auto-fill, ", THEME, 8d));
+        assertEquals("display: grid", HoneyAtRules.compile("honey-grid", "wide, 2", THEME, 8d));
+        assertEquals("a trailing comma is no gap",
+                "display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))",
+                HoneyAtRules.compile("honey-grid", "3,", THEME, 8d));
+        assertNull("a bare-number gap needs a spacing base", HoneyAtRules.compile("honey-grid", "3, 2", THEME, null));
+    }
+
+    @Test
+    public void ellipsisClampsToAPositiveWholeNumberOfLines() {
+        assertEquals(HoneyAtRules.ELLIPSIS_SINGLE_LINE, HoneyAtRules.compile("honey-ellipsis", null, THEME, 8d));
+        assertEquals("display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden",
+                HoneyAtRules.compile("honey-ellipsis", "3", THEME, 8d));
+        for (String invalid : new String[]{"0", "03", "1.5", "-2", "2px", "three"}) {
+            assertEquals(invalid, HoneyAtRules.ELLIPSIS_SINGLE_LINE,
+                    HoneyAtRules.compile("honey-ellipsis", invalid, THEME, 8d));
+        }
+    }
+
+    @Test
+    public void visuallyHiddenMatchesWhatHoneyEmits() {
+        assertEquals("position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0px; overflow: hidden;"
+                        + " clip-path: inset(50%); white-space: nowrap; border: 0",
+                HoneyAtRules.compile("honey-visually-hidden", null, THEME, 8d));
+    }
+
+    @Test
     public void compilesTheOtherRules() {
         assertEquals("display: flex; flex-direction: column; gap: 16px",
                 HoneyAtRules.compile("honey-stack", "2", THEME, 8d));
