@@ -38,6 +38,15 @@
 
 
     <change-notes><![CDATA[
+        <h4>0.7.0</h4>
+        <ul>
+            <li>Completion and hover documentation for <code>@honey-size (width, height)</code>,
+                including its <code>circle</code> keyword.</li>
+            <li><code>@honey-inline</code> and <code>@honey-stack</code> complete and explain their
+                keywords (<code>between</code>, <code>wrap</code>, <code>center</code>, …), each shown
+                with the declaration it writes, and their documentation compiles them.</li>
+            <li><code>@honey-media</code> completes and explains the <code>touch</code> feature.</li>
+        </ul>
         <h4>0.6.0</h4>
         <ul>
             <li>Completion and hover documentation for honey-style's new at-rules:
