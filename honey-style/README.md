@@ -92,20 +92,21 @@ Inside a styled/css template literal, typing `@` completes the honey at-rules:
 
 | Rule | Expands to |
 | --- | --- |
-| `@honey-media (…)` | `@media screen and (…)` built from `theme.breakpoints`, plus `dark`, `light`, `reduced-motion`, `hover` |
-| `@honey-stack (…)` | `display:flex; flex-direction:column; gap` |
-| `@honey-inline (…)` | `display:flex; align-items:center; gap` |
+| `@honey-media (…)` | `@media screen and (…)` built from `theme.breakpoints`, plus `dark`, `light`, `reduced-motion`, `hover`, `touch` |
+| `@honey-stack (…)` | `display:flex; flex-direction:column; gap` — keywords place the children: `(2, center)`, `(between)` |
+| `@honey-inline (…)` | `display:flex; align-items:center; gap` — keywords place the children: `(1, between, wrap)` |
 | `@honey-center (…)` | centering — `horizontal`, `vertical`, `block`, `inline`, or both axes when empty |
 | `@honey-if (…)` | the block when the condition is truthy |
 | `@honey-grid (…)` | `display:grid` with equal columns — `(3)`, `(3, 2)`, `(auto-fill, 200px)`, `(auto-fit, 12rem, 2)` |
 | `@honey-ellipsis` | `white-space:nowrap; overflow:hidden; text-overflow:ellipsis` — `(3)` clamps to three lines |
 | `@honey-absolute-fill` | `position:absolute; inset:0` |
+| `@honey-size (…)` | `width; height` — `(24px)` a square, `(320px, auto)`, `(32px, circle)` adds `border-radius:50%; flex-shrink:0` |
 | `@honey-visually-hidden` | hidden on screen, still read by screen readers |
 
 Rules that take parameters insert the parens for you, and each item shows the arguments it accepts:
 
 ```
-honey-media (breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover)
+honey-media (breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover | touch)
 honey-center (horizontal | vertical | block | inline)
 
 landscape    orientation
@@ -117,10 +118,15 @@ Parameters complete as well:
 
 - `@honey-media` — breakpoint keys from your `theme.breakpoints` (`sm`, `sm:up`, `sm:down`, …), plus
   `portrait`/`landscape`, `all`/`print`/`screen`/`speech`, and the features `dark`, `light`,
-  `reduced-motion` and `hover`. Several space-separated tokens are
+  `reduced-motion`, `hover` and `touch`. Several space-separated tokens are
   supported, and only the one under the caret completes.
 - `@honey-center` — `horizontal`, `vertical`, `block`, `inline`, and the aliases `x` and `y`.
+- `@honey-inline` / `@honey-stack` — the keywords `start`, `center`, `end`, `between`, `around`,
+  `evenly` and `wrap`, plus `baseline` in `@honey-inline`, each showing the declaration it sets.
+  `start`, `center` and `end` are the horizontal position in both: `justify-content` in a row,
+  `align-items` in a column.
 - `@honey-grid` — `auto-fill`, `auto-fit` as the first argument.
+- `@honey-size` — `circle` after the first comma.
 - `@honey-if` — `true`, `false`.
 
 ### Documentation on hover
@@ -140,7 +146,7 @@ display: flex; flex-direction: column; gap: 16px
 ```
 
 Hovering a parameter explains just that token: a breakpoint shows its query and value, a gap its
-resolved size, a `@honey-center` mode its declarations, a media feature such as `hover` the query it adds,
+resolved size, a `@honey-center` mode or an `@honey-inline` / `@honey-stack` keyword its declarations, a media feature such as `hover` the query it adds,
 a `@honey-grid` mode how it fills the row, and a `@honey-if` condition whether the block is kept. The same documentation appears on completion items.
 
 The content is taken from honey-style's transformers, including the behaviour that surprises people:

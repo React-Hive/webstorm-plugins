@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -32,11 +33,12 @@ public final class HoneyAtRules {
 
     public static final List<AtRule> ALL = List.of(
             new AtRule("honey-media", true,
-                    "breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover",
+                    "breakpoint[:up|:down], orientation, media type, dark | light | reduced-motion | hover | touch",
                     "a media query built from theme.breakpoints"),
-            new AtRule("honey-stack", true, "gap (optional)",
+            new AtRule("honey-stack", true, "gap (optional), start | center | end | between | around | evenly | wrap",
                     "display: flex; flex-direction: column; gap"),
-            new AtRule("honey-inline", true, "gap (optional)",
+            new AtRule("honey-inline", true,
+                    "gap (optional), start | center | end | between | around | evenly | baseline | wrap",
                     "display: flex; align-items: center; gap"),
             new AtRule("honey-center", true, "horizontal | vertical | block | inline",
                     "display: flex; align-items: center; justify-content: center"),
@@ -48,6 +50,8 @@ public final class HoneyAtRules {
                     "white-space: nowrap; overflow: hidden; text-overflow: ellipsis, or a line clamp"),
             new AtRule("honey-absolute-fill", false, "",
                     "position: absolute; inset: 0"),
+            new AtRule("honey-size", true, "width, height (optional), circle (optional)",
+                    "width; height, plus border-radius: 50%; flex-shrink: 0 for a circle"),
             new AtRule("honey-visually-hidden", false, "",
                     "hides the element visually, keeping it readable by screen readers"));
 
@@ -77,7 +81,9 @@ public final class HoneyAtRules {
                     "the user asked the system to minimise animation"),
             new MediaKeyword("hover", Map.of("hover", "hover", "pointer", "fine"),
                     "the primary pointer is precise and can hover — a mouse or trackpad, not a touch screen"
-                            + " that emulates hover on tap"));
+                            + " that emulates hover on tap"),
+            new MediaKeyword("touch", Map.of("pointer", "coarse"),
+                    "the primary pointer is a finger on a touch screen, which wants larger hit areas"));
 
     /** The order {@code mediaQuery} in {@code media-query.ts} writes the keyword features in. */
     private static final List<String> MEDIA_FEATURE_ORDER =
@@ -106,6 +112,88 @@ public final class HoneyAtRules {
             new Mode("x", "display: flex; justify-content: center"),
             new Mode("y", "display: flex; align-items: center"));
     public static final List<String> IF_VALUES = List.of("true", "false");
+
+    /**
+     * A keyword of {@code @honey-inline} or {@code @honey-stack}, and the declaration it sets.
+     *
+     * @param value       the keyword written in the parentheses
+     * @param property    the property it sets
+     * @param cssValue    the value it sets the property to
+     * @param description what it does, for documentation
+     */
+    public record FlexKeyword(@NotNull String value,
+                              @NotNull String property,
+                              @NotNull String cssValue,
+                              @NotNull String description) {
+
+        public @NotNull String declaration() {
+            return property + ": " + cssValue;
+        }
+    }
+
+    /** Mirrors {@code INLINE_KEYWORDS} in {@code transform-inline-at-rule.ts}. */
+    public static final List<FlexKeyword> INLINE_KEYWORDS = List.of(
+            new FlexKeyword("start", "justify-content", "flex-start", "Places the children at the start of the row."),
+            new FlexKeyword("center", "justify-content", "center", "Places the children in the middle of the row."),
+            new FlexKeyword("end", "justify-content", "flex-end", "Places the children at the end of the row."),
+            new FlexKeyword("between", "justify-content", "space-between",
+                    "Spreads the children along the row, the first and last at its ends."),
+            new FlexKeyword("around", "justify-content", "space-around",
+                    "Spreads the children along the row, with half a space at its ends."),
+            new FlexKeyword("evenly", "justify-content", "space-evenly",
+                    "Spreads the children along the row, with equal space at its ends."),
+            new FlexKeyword("baseline", "align-items", "baseline",
+                    "Lines the children up on their text baseline, in place of centring them."),
+            new FlexKeyword("wrap", "flex-wrap", "wrap", "Lets the children wrap onto more rows."));
+
+    /** Mirrors {@code STACK_KEYWORDS} in {@code transform-stack-at-rule.ts}. */
+    public static final List<FlexKeyword> STACK_KEYWORDS = List.of(
+            new FlexKeyword("start", "align-items", "flex-start", "Places the children at the left of the column."),
+            new FlexKeyword("center", "align-items", "center", "Centres the children across the column."),
+            new FlexKeyword("end", "align-items", "flex-end", "Places the children at the right of the column."),
+            new FlexKeyword("between", "justify-content", "space-between",
+                    "Spreads the children down the column, the first and last at its ends."),
+            new FlexKeyword("around", "justify-content", "space-around",
+                    "Spreads the children down the column, with half a space at its ends."),
+            new FlexKeyword("evenly", "justify-content", "space-evenly",
+                    "Spreads the children down the column, with equal space at its ends."),
+            new FlexKeyword("wrap", "flex-wrap", "wrap", "Lets the children wrap into more columns."));
+
+    /** Bare words a gap may be, so they are not taken for a misspelled keyword. */
+    private static final Set<String> WORD_GAP_VALUES =
+            Set.of("normal", "inherit", "initial", "unset", "revert", "revert-layer");
+
+    private static final Pattern BARE_WORD = Pattern.compile("[a-zA-Z-]+");
+
+    /** The keywords a rule takes - none for a rule other than {@code @honey-inline} and {@code @honey-stack}. */
+    public static @NotNull List<FlexKeyword> flexKeywords(@NotNull String rule) {
+        return switch (rule) {
+            case "honey-inline" -> INLINE_KEYWORDS;
+            case "honey-stack" -> STACK_KEYWORDS;
+            default -> List.of();
+        };
+    }
+
+    public static @Nullable FlexKeyword flexKeyword(@NotNull String rule, @NotNull String value) {
+        for (FlexKeyword keyword : flexKeywords(rule)) {
+            if (keyword.value().equals(value)) {
+                return keyword;
+            }
+        }
+        return null;
+    }
+
+    /** {@code @honey-size}'s keyword: a round element that a flex row does not squeeze. */
+    public static final String SIZE_CIRCLE = "circle";
+
+    /** What {@code circle} adds after the width and height, as in {@code transform-size-at-rule.ts}. */
+    public static final String SIZE_CIRCLE_DECLARATIONS = "border-radius: 50%; flex-shrink: 0";
+
+    /** Bare words a width or height may be, so they are not taken for a misspelled keyword. */
+    private static final Set<String> WORD_SIZE_VALUES = Set.of("auto", "min-content", "max-content",
+            "fit-content", "stretch", "inherit", "initial", "unset", "revert", "revert-layer");
+
+    private static final Pattern UNITLESS_NUMBER = Pattern.compile("-?\\d*\\.?\\d+");
 
     /** {@code @honey-grid}'s responsive modes: as many columns as fit, each at least the given width. */
     public static final List<String> GRID_MODES = List.of("auto-fill", "auto-fit");
@@ -298,8 +386,7 @@ public final class HoneyAtRules {
         String param = args == null ? "" : args.trim();
         return switch (rule) {
             case "honey-media" -> compileMedia(param, breakpoints);
-            case "honey-stack" -> withGap("display: flex; flex-direction: column", param, spacingBase);
-            case "honey-inline" -> withGap("display: flex; align-items: center", param, spacingBase);
+            case "honey-stack", "honey-inline" -> compileFlex(rule, param, spacingBase);
             case "honey-center" -> {
                 if (param.isEmpty()) {
                     yield CENTER_DEFAULT;
@@ -314,6 +401,7 @@ public final class HoneyAtRules {
                     + "; overflow: hidden"
                     : ELLIPSIS_SINGLE_LINE;
             case "honey-absolute-fill" -> "position: absolute; inset: 0";
+            case "honey-size" -> compileSize(param);
             case "honey-visually-hidden" -> VISUALLY_HIDDEN;
             default -> null;
         };
@@ -344,6 +432,83 @@ public final class HoneyAtRules {
             return base;
         }
         return withGap(base + "; grid-template-columns: " + columns, gap, spacingBase);
+    }
+
+    /**
+     * A port of {@code parseFlexLayoutParams} and the {@code @honey-inline} / {@code @honey-stack}
+     * transformers: comma-separated keywords and a gap in any order. A bare word that is neither a
+     * keyword nor a CSS-wide value is a misspelled keyword and is skipped, as is a second gap.
+     *
+     * @return the declarations, or {@code null} when a bare-number gap has no spacing base
+     */
+    private static @Nullable String compileFlex(String rule, String param, @Nullable Double spacingBase) {
+        Map<String, String> declarations = new HashMap<>();
+        String gap = "";
+        if (!param.isEmpty()) {
+            for (String part : splitTopLevelCommas(param)) {
+                if (part.isEmpty()) {
+                    continue;
+                }
+                FlexKeyword keyword = flexKeyword(rule, part);
+                if (keyword != null) {
+                    declarations.put(keyword.property(), keyword.cssValue());
+                } else if (!(BARE_WORD.matcher(part).matches() && !WORD_GAP_VALUES.contains(part))
+                        && gap.isEmpty()) {
+                    gap = part;
+                }
+            }
+        }
+        StringBuilder base = new StringBuilder("display: flex");
+        List<String> order;
+        if (rule.equals("honey-inline")) {
+            base.append("; align-items: ").append(declarations.getOrDefault("align-items", "center"));
+            order = List.of("justify-content", "flex-wrap");
+        } else {
+            base.append("; flex-direction: column");
+            order = List.of("align-items", "justify-content", "flex-wrap");
+        }
+        for (String property : order) {
+            String value = declarations.get(property);
+            if (value != null) {
+                base.append("; ").append(property).append(": ").append(value);
+            }
+        }
+        return withGap(base.toString(), gap, spacingBase);
+    }
+
+    /**
+     * A port of {@code transform-size-at-rule.ts}: one size makes a square, two set the width and
+     * height, and {@code circle} anywhere rounds it. Sizes are used as written - the spacing pass
+     * leaves {@code width} and {@code height} alone. An unknown bare word and a third size are
+     * skipped.
+     *
+     * @return the declarations, or {@code null} when no size is left - none given, or a unitless
+     *         one other than {@code 0}, which honey drops
+     */
+    static @Nullable String compileSize(String param) {
+        List<String> sizes = new ArrayList<>();
+        boolean circle = false;
+        if (!param.isEmpty()) {
+            for (String part : splitTopLevelCommas(param)) {
+                if (part.equals(SIZE_CIRCLE)) {
+                    circle = true;
+                } else if (!(BARE_WORD.matcher(part).matches() && !WORD_SIZE_VALUES.contains(part))
+                        && sizes.size() < 2 && !part.isEmpty()) {
+                    sizes.add(part);
+                }
+            }
+        }
+        if (sizes.isEmpty()) {
+            return null;
+        }
+        for (String size : sizes) {
+            if (UNITLESS_NUMBER.matcher(size).matches() && Double.parseDouble(size) != 0) {
+                return null;
+            }
+        }
+        String width = sizes.getFirst();
+        String height = sizes.size() > 1 ? sizes.get(1) : width;
+        return "width: " + width + "; height: " + height + (circle ? "; " + SIZE_CIRCLE_DECLARATIONS : "");
     }
 
     /** {@code splitTopLevelCommas} in honey: a comma inside {@code min(100%, 200px)} is not a separator. */

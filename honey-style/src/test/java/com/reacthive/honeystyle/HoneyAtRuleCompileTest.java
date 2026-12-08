@@ -83,6 +83,7 @@ public class HoneyAtRuleCompileTest {
     public void aKeywordAloneIsAScreenQueryNotADroppedRule() {
         assertEquals("@media screen and (prefers-color-scheme: dark)", media("dark"));
         assertEquals("@media screen and (hover: hover) and (pointer: fine)", media("hover"));
+        assertEquals("@media screen and (pointer: coarse)", media("touch"));
         assertEquals("@media print and (prefers-color-scheme: light)", media("print light"));
         assertEquals("@media print and (prefers-color-scheme: dark), screen and (orientation: landscape)"
                 + " and (prefers-color-scheme: dark)", media("print landscape dark"));
@@ -153,6 +154,60 @@ public class HoneyAtRuleCompileTest {
         assertEquals(HoneyAtRules.CENTER_DEFAULT, HoneyAtRules.compile("honey-center", "", THEME, 8d));
         assertEquals("display: block; text-align: center", HoneyAtRules.compile("honey-center", "block", THEME, 8d));
         assertEquals("display: flex; justify-content: center", HoneyAtRules.compile("honey-center", "x", THEME, 8d));
+    }
+
+    @Test
+    public void inlineKeywordsPlaceTheChildrenAlongTheRow() {
+        assertEquals("display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px",
+                HoneyAtRules.compile("honey-inline", "1, between, wrap", THEME, 8d));
+        assertEquals("display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px",
+                HoneyAtRules.compile("honey-inline", "wrap, between, 1", THEME, 8d));
+        assertEquals("display: flex; align-items: center; justify-content: flex-end",
+                HoneyAtRules.compile("honey-inline", "end", THEME, 8d));
+        assertEquals("display: flex; align-items: baseline; gap: 12px",
+                HoneyAtRules.compile("honey-inline", "baseline, 12px", THEME, 8d));
+    }
+
+    @Test
+    public void stackKeywordsPlaceTheChildrenAcrossAndDownTheColumn() {
+        assertEquals("display: flex; flex-direction: column; align-items: center; gap: 16px",
+                HoneyAtRules.compile("honey-stack", "2, center", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between",
+                HoneyAtRules.compile("honey-stack", "between, start", THEME, 8d));
+    }
+
+    @Test
+    public void anUnknownWordIsSkippedAndTheFirstGapWins() {
+        assertEquals("display: flex; align-items: center; gap: 16px",
+                HoneyAtRules.compile("honey-inline", "2, betwen", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; gap: 8px",
+                HoneyAtRules.compile("honey-stack", "1, baseline", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; gap: 16px",
+                HoneyAtRules.compile("honey-stack", "2, 3", THEME, 8d));
+        assertEquals("display: flex; align-items: center; gap: normal",
+                HoneyAtRules.compile("honey-inline", "normal", THEME, 8d));
+        assertEquals("display: flex; align-items: center; gap: var(--gap, 8px)",
+                HoneyAtRules.compile("honey-inline", "var(--gap, 8px)", THEME, 8d));
+    }
+
+    @Test
+    public void sizeMakesASquareOrSetsBothSidesAndRoundsACircle() {
+        assertEquals("width: 24px; height: 24px", HoneyAtRules.compile("honey-size", "24px", THEME, 8d));
+        assertEquals("width: 100%; height: 100%", HoneyAtRules.compile("honey-size", "100%", THEME, 8d));
+        assertEquals("width: 320px; height: auto", HoneyAtRules.compile("honey-size", "320px, auto", THEME, 8d));
+        assertEquals("width: min(100%, 480px); height: 2rem",
+                HoneyAtRules.compile("honey-size", "min(100%, 480px), 2rem", THEME, 8d));
+        assertEquals("width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0",
+                HoneyAtRules.compile("honey-size", "circle, 32px", THEME, 8d));
+        assertEquals("width: 0; height: 2px", HoneyAtRules.compile("honey-size", "0, 2px", THEME, null));
+    }
+
+    @Test
+    public void sizeSkipsAnUnknownWordAndLeavesNoSizeWithoutAUnit() {
+        assertEquals("width: 32px; height: 32px", HoneyAtRules.compile("honey-size", "32px, circel", THEME, 8d));
+        assertNull(HoneyAtRules.compile("honey-size", "24", THEME, 8d));
+        assertNull(HoneyAtRules.compile("honey-size", "circle", THEME, 8d));
+        assertNull(HoneyAtRules.compile("honey-size", "", THEME, 8d));
     }
 
     @Test

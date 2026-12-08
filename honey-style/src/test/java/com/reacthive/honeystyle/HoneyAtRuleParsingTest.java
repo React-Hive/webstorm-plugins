@@ -42,5 +42,7 @@ public class HoneyAtRuleParsingTest {
         assertEquals("sm", HoneyAtRuleCompletionContributor.currentToken("sm"));
         assertEquals("land", HoneyAtRuleCompletionContributor.currentToken("sm:up land"));
         assertEquals("", HoneyAtRuleCompletionContributor.currentToken("sm:up "));
+        assertEquals("bet", HoneyAtRuleCompletionContributor.currentToken("1,bet"));
+        assertEquals("wr", HoneyAtRuleCompletionContributor.currentToken("1, between, wr"));
     }
 }

@@ -195,8 +195,8 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
         Doc doc = new Doc().definition(escape(written) + "<br/>→ " + wrapDeclarations(compiled));
         return switch (rule) {
             case "honey-media" -> mediaBody(doc, project);
-            case "honey-stack" -> gapBody(doc, project, "Lays the children out in a column.");
-            case "honey-inline" -> gapBody(doc, project, "Lays the children out in a row, centred vertically.");
+            case "honey-stack" -> gapBody(doc, project, rule, "Lays the children out in a column.");
+            case "honey-inline" -> gapBody(doc, project, rule, "Lays the children out in a row, centred vertically.");
             case "honey-center" -> centerBody(doc);
             case "honey-if" -> doc
                     .content("Keeps the block when the condition is truthy, and drops it otherwise.")
@@ -216,6 +216,16 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                     .build();
             case "honey-absolute-fill" -> doc
                     .content("Positions the element to fill its nearest positioned ancestor. Takes no parameters.")
+                    .build();
+            case "honey-size" -> doc
+                    .content("Sets the element's width and height.")
+                    .section("Sizes", "<code>(24px)</code> → " + code("width: 24px; height: 24px") + "<br/>"
+                            + "<code>(320px, auto)</code> → " + code("width: 320px; height: auto") + "<br/>"
+                            + "Used as written: a bare number is not a multiple of <code>spacings.base</code>.")
+                    .section("Circle", "<code>(32px, circle)</code> adds " + code(HoneyAtRules.SIZE_CIRCLE_DECLARATIONS)
+                            + ", so a flex row does not squeeze it into an ellipse.")
+                    .section("Invalid", "No size, or a unitless one other than <code>0</code>, leaves no size at all,"
+                            + " with a warning in development builds.")
                     .build();
             case "honey-visually-hidden" -> doc
                     .content("Hides the element visually while keeping it readable by screen readers — for skip"
@@ -260,13 +270,14 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
     private static @Nullable String syntax(String rule) {
         return switch (rule) {
             case "honey-media" -> "@honey-media (token …) { … }";
-            case "honey-stack" -> "@honey-stack (gap) { … }";
-            case "honey-inline" -> "@honey-inline (gap) { … }";
+            case "honey-stack" -> "@honey-stack (gap, keyword …) { … }";
+            case "honey-inline" -> "@honey-inline (gap, keyword …) { … }";
             case "honey-center" -> "@honey-center (mode);";
             case "honey-if" -> "@honey-if (condition) { … }";
             case "honey-grid" -> "@honey-grid (columns, gap);";
             case "honey-ellipsis" -> "@honey-ellipsis;";
             case "honey-absolute-fill" -> "@honey-absolute-fill;";
+            case "honey-size" -> "@honey-size (width, height);";
             case "honey-visually-hidden" -> "@honey-visually-hidden;";
             default -> null;
         };
@@ -277,7 +288,8 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
 
     private static String tail(String rule) {
         return switch (rule) {
-            case "honey-center", "honey-grid", "honey-ellipsis", "honey-absolute-fill", "honey-visually-hidden" -> ";";
+            case "honey-center", "honey-grid", "honey-ellipsis", "honey-absolute-fill", "honey-size",
+                 "honey-visually-hidden" -> ";";
             default -> " { … }";
         };
     }
@@ -299,6 +311,8 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                         + " gap: <i>gap</i>";
                 case "honey-ellipsis" -> escape(HoneyAtRules.ELLIPSIS_SINGLE_LINE);
                 case "honey-absolute-fill" -> "position: absolute; inset: 0";
+                case "honey-size" -> "width: <i>width</i>; height: <i>height</i>, and with circle "
+                        + escape(HoneyAtRules.SIZE_CIRCLE_DECLARATIONS);
                 case "honey-visually-hidden" -> escape(HoneyAtRules.VISUALLY_HIDDEN);
                 default -> null;
             };
@@ -320,6 +334,7 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
         }
         return switch (rule) {
             case "honey-media" -> "nothing — no valid token, so the rule <b>and its block</b> are dropped";
+            case "honey-size" -> "no size — it needs one with a unit, such as <code>24px</code>";
             case "honey-stack", "honey-inline" -> "gap: " + escape(param) + " × <code>spacings.base</code>,"
                     + " which is not in the theme";
             case "honey-grid" -> "a grid whose gap is a multiple of <code>spacings.base</code>, which is not in"
@@ -398,7 +413,7 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                 .build();
     }
 
-    private static String gapBody(Doc doc, Project project, String summary) {
+    private static String gapBody(Doc doc, Project project, String rule, String summary) {
         Double base = HoneyThemeService.getInstance(project).getSpacingBase();
         String gap = "Optional. A bare number is a multiple of <code>spacings.base</code>";
         if (base != null) {
@@ -406,7 +421,16 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                     + HoneyAtRules.resolveGap("2", base) + "</code>";
         }
         gap += ". A value with a unit, such as <code>12px</code>, is used as-is.";
-        return doc.content(summary).section("Gap", gap).build();
+        StringBuilder keywords = new StringBuilder();
+        for (HoneyAtRules.FlexKeyword keyword : HoneyAtRules.flexKeywords(rule)) {
+            if (!keywords.isEmpty()) {
+                keywords.append("<br/>");
+            }
+            keywords.append("<code>").append(keyword.value()).append("</code> → ").append(code(keyword.declaration()));
+        }
+        keywords.append("<br/>Comma-separated, in any order with the gap: <code>(1, between, wrap)</code>. An unknown"
+                + " word is skipped, with a warning in development builds.");
+        return doc.content(summary).section("Gap", gap).section("Keywords", keywords.toString()).build();
     }
 
     private static String centerBody(Doc doc) {
@@ -435,6 +459,10 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                         .build();
             }
             case "honey-stack", "honey-inline" -> {
+                HoneyAtRules.FlexKeyword keyword = HoneyAtRules.flexKeyword(rule, param.trim());
+                if (keyword != null) {
+                    yield flexKeywordDoc(keyword);
+                }
                 Double base = HoneyThemeService.getInstance(project).getSpacingBase();
                 String resolved = HoneyAtRules.resolveGap(param, base);
                 yield resolved == null ? null : new Doc()
@@ -445,6 +473,7 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
                         .build();
             }
             case "honey-grid" -> gridModeDoc(param);
+            case "honey-size" -> HoneyAtRules.SIZE_CIRCLE.equals(param.trim()) ? sizeCircleDoc() : null;
             case "honey-ellipsis" -> HoneyAtRules.isPositiveInteger(param) ? new Doc()
                     .definition("-webkit-line-clamp: " + param)
                     .content("Clamps the text to " + param + (param.equals("1") ? " line" : " lines")
@@ -501,7 +530,37 @@ public final class HoneyAtRuleDocumentationProvider extends AbstractDocumentatio
             return gridModeDoc(key);
         }
         HoneyAtRules.Mode mode = HoneyAtRules.centerMode(key);
-        return mode == null ? null : paramDoc("honey-center", key, project);
+        if (mode != null) {
+            return paramDoc("honey-center", key, project);
+        }
+        if (HoneyAtRules.SIZE_CIRCLE.equals(key)) {
+            return sizeCircleDoc();
+        }
+        HoneyAtRules.FlexKeyword inline = HoneyAtRules.flexKeyword("honey-inline", key);
+        HoneyAtRules.FlexKeyword stack = HoneyAtRules.flexKeyword("honey-stack", key);
+        if (inline != null && stack != null && !inline.declaration().equals(stack.declaration())) {
+            return new Doc()
+                    .definition(key)
+                    .section("@honey-inline", code(inline.declaration()) + "<br/>" + inline.description())
+                    .section("@honey-stack", code(stack.declaration()) + "<br/>" + stack.description())
+                    .build();
+        }
+        HoneyAtRules.FlexKeyword keyword = inline != null ? inline : stack;
+        return keyword == null ? null : flexKeywordDoc(keyword);
+    }
+
+    private static String sizeCircleDoc() {
+        return new Doc()
+                .definition(escape(HoneyAtRules.SIZE_CIRCLE_DECLARATIONS))
+                .content("Rounds the element, and keeps a flex row from squeezing it into an ellipse.")
+                .build();
+    }
+
+    private static String flexKeywordDoc(HoneyAtRules.FlexKeyword keyword) {
+        return new Doc()
+                .definition(escape(keyword.declaration()))
+                .content(keyword.description())
+                .build();
     }
 
     private static @Nullable String breakpointDoc(String key, Project project) {

@@ -45,6 +45,7 @@ public class HoneyAtRuleHoverTest {
         assertTarget("honey-ellipsis", "3", null, hover("@honey-ellipsis (3);", "3", 0));
         assertTarget("honey-media", "reduced-motion", null,
                 hover("@honey-media (sm reduced-motion) {", "reduced-motion", 8));
+        assertTarget("honey-inline", "between", null, hover("@honey-inline (1, between, wrap) {", "between", 3));
     }
 
     @Test

@@ -128,6 +128,17 @@ public final class HoneyAtRuleCompletionContributor extends CompletionContributo
                     scoped.addElement(LookupElementBuilder.create(mode.value()).withTypeText(typeText));
                 }
             }
+            case "honey-stack", "honey-inline" -> {
+                for (HoneyAtRules.FlexKeyword keyword : HoneyAtRules.flexKeywords(ruleName)) {
+                    scoped.addElement(LookupElementBuilder.create(keyword.value()).withTypeText(keyword.declaration()));
+                }
+            }
+            case "honey-size" -> {
+                if (typedParams.contains(",")) {
+                    scoped.addElement(LookupElementBuilder.create(HoneyAtRules.SIZE_CIRCLE)
+                            .withTypeText(HoneyAtRules.SIZE_CIRCLE_DECLARATIONS));
+                }
+            }
             case "honey-if" -> addAll(scoped, HoneyAtRules.IF_VALUES, "condition");
             default -> {
             }
@@ -141,11 +152,12 @@ public final class HoneyAtRuleCompletionContributor extends CompletionContributo
     }
 
     /**
-     * {@code @honey-media} takes several space-separated tokens; complete the one being typed.
+     * {@code @honey-media} takes several space-separated tokens, and {@code @honey-inline},
+     * {@code @honey-stack} and {@code @honey-grid} comma-separated ones; complete the one being typed.
      */
     static String currentToken(String typedParams) {
-        int lastSpace = typedParams.lastIndexOf(' ');
-        return lastSpace < 0 ? typedParams : typedParams.substring(lastSpace + 1);
+        int separator = Math.max(typedParams.lastIndexOf(' '), typedParams.lastIndexOf(','));
+        return separator < 0 ? typedParams : typedParams.substring(separator + 1);
     }
 
     private static void insertParens(InsertionContext context, LookupElement element) {

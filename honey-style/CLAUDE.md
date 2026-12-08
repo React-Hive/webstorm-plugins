@@ -160,11 +160,17 @@ is always emitted (`screen` by default); each breakpoint token is a separate que
 OR rather than a range; without a breakpoint, media type and orientation are separate queries too;
 no valid token drops the rule and its body; the direction comparison is case-sensitive; a bare-number
 gap is multiplied by `spacings.base` and anything with a unit passes through. The feature keywords
-(`MEDIA_KEYWORDS`: `dark`, `light`, `reduced-motion`, `hover`) are checked after orientation and media
+(`MEDIA_KEYWORDS`: `dark`, `light`, `reduced-motion`, `hover`, `touch`) are checked after orientation and media
 type, merge with the last one winning, are written after the orientation in honey's fixed order
 (`MEDIA_FEATURE_ORDER`), and on their own make a single `screen` query. A line or column count is
 `isPositiveInteger` - honey's `isPositiveIntegerParam` - and `@honey-grid` splits its arguments on
-top-level commas only. `VISUALLY_HIDDEN` shows `padding: 0px`, because honey's spacing pass runs
+top-level commas only. `@honey-inline` / `@honey-stack` (`compileFlex`, `INLINE_KEYWORDS`,
+`STACK_KEYWORDS`) port `parseFlexLayoutParams`: comma-separated keywords and a gap in any order, the
+first non-keyword part is the gap, a bare word that is neither a keyword nor a CSS-wide value
+(`normal`, `inherit`, …) is a misspelled keyword and is skipped, and the declarations come out in
+honey's order (`align-items`, `justify-content`, `flex-wrap`, then `gap`). `@honey-size` (`compileSize`)
+uses its sizes as written - honey's spacing pass leaves `width` and `height` alone - and gives no output
+(`null`) where honey emits no size: none given, or a unitless one other than `0`. `VISUALLY_HIDDEN` shows `padding: 0px`, because honey's spacing pass runs
 after the transformer. When honey changes a
 transformer, change the port and the test together.
 

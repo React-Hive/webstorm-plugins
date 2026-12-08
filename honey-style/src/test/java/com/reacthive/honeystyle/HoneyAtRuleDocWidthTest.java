@@ -50,7 +50,7 @@ public class HoneyAtRuleDocWidthTest extends BasePlatformTestCase {
 
     public void testRulesWithSomethingToSayAreWellAboveTheFloor() {
         for (String rule : new String[]{"honey-media", "honey-stack", "honey-inline", "honey-center", "honey-if",
-                "honey-ellipsis", "honey-grid", "honey-visually-hidden"}) {
+                "honey-ellipsis", "honey-grid", "honey-size", "honey-visually-hidden"}) {
             int width = width(rule, null);
             assertTrue(rule + " is " + width + "px, barely above the " + FLOOR + "px floor", width >= 400);
         }
@@ -70,6 +70,7 @@ public class HoneyAtRuleDocWidthTest extends BasePlatformTestCase {
         assertRenders("honey-grid", "3, 2", "gap: 16px");
         assertRenders("honey-ellipsis", "2", "-webkit-line-clamp: 2");
         assertRenders("honey-visually-hidden", null, "clip-path: inset(50%)");
+        assertRenders("honey-size", "32px, circle", "border-radius: 50%");
         assertRenders("honey-media", "dark", "@media screen and (prefers-color-scheme: dark)");
     }
 
@@ -122,6 +123,24 @@ public class HoneyAtRuleDocWidthTest extends BasePlatformTestCase {
                 new HoneyAtRuleDocumentationProvider.HoverTarget("honey-stack", null, "2"), getProject());
         assertNotNull(stack);
         assertTrue(stack, stack.contains("gap: 16px"));
+    }
+
+    public void testAFlexKeywordIsExplainedForItsRule() {
+        String inline = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-inline", "center", null), getProject());
+        assertNotNull(inline);
+        assertTrue(inline, inline.contains("justify-content: center"));
+
+        String stack = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-stack", "center", null), getProject());
+        assertNotNull(stack);
+        assertTrue(stack, stack.contains("align-items: center"));
+
+        String rule = HoneyAtRuleDocumentationProvider.render(
+                new HoneyAtRuleDocumentationProvider.HoverTarget("honey-inline", null, "1, between"), getProject());
+        assertNotNull(rule);
+        assertTrue(rule, rule.contains("justify-content: space-between"));
+        assertTrue(rule, rule.contains("Keywords"));
     }
 
     public void testAnInterpolatedConditionIsDescribedNotEvaluated() {
