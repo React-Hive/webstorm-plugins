@@ -166,6 +166,12 @@ public class HoneyAtRuleCompileTest {
                 HoneyAtRules.compile("honey-inline", "end", THEME, 8d));
         assertEquals("display: flex; align-items: baseline; gap: 12px",
                 HoneyAtRules.compile("honey-inline", "baseline, 12px", THEME, 8d));
+        assertEquals("display: flex; align-items: flex-start; justify-content: space-between; gap: 16px",
+                HoneyAtRules.compile("honey-inline", "top, between, 2", THEME, 8d));
+        assertEquals("display: flex; align-items: flex-end",
+                HoneyAtRules.compile("honey-inline", "baseline, bottom", THEME, 8d));
+        assertEquals("display: flex; align-items: stretch",
+                HoneyAtRules.compile("honey-inline", "stretch", THEME, 8d));
     }
 
     @Test
@@ -174,6 +180,12 @@ public class HoneyAtRuleCompileTest {
                 HoneyAtRules.compile("honey-stack", "2, center", THEME, 8d));
         assertEquals("display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between",
                 HoneyAtRules.compile("honey-stack", "between, start", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; align-items: center; justify-content: center",
+                HoneyAtRules.compile("honey-stack", "center, middle", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; justify-content: flex-end",
+                HoneyAtRules.compile("honey-stack", "between, bottom", THEME, 8d));
+        assertEquals("display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start",
+                HoneyAtRules.compile("honey-stack", "top, stretch", THEME, 8d));
     }
 
     @Test

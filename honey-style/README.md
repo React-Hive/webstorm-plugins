@@ -121,10 +121,11 @@ Parameters complete as well:
   `reduced-motion`, `hover` and `touch`. Several space-separated tokens are
   supported, and only the one under the caret completes.
 - `@honey-center` — `horizontal`, `vertical`, `block`, `inline`, and the aliases `x` and `y`.
-- `@honey-inline` / `@honey-stack` — the keywords `start`, `center`, `end`, `between`, `around`,
-  `evenly` and `wrap`, plus `baseline` in `@honey-inline`, each showing the declaration it sets.
-  `start`, `center` and `end` are the horizontal position in both: `justify-content` in a row,
-  `align-items` in a column.
+- `@honey-inline` / `@honey-stack` — the keywords `start`, `center`, `end`, `top`, `middle`,
+  `bottom`, `stretch`, `between`, `around`, `evenly` and `wrap`, plus `baseline` in `@honey-inline`,
+  each showing the declaration it sets. `start`, `center` and `end` are the horizontal position in
+  both (`justify-content` in a row, `align-items` in a column), and `top`, `middle` and `bottom`
+  the vertical one (`align-items` in a row, `justify-content` in a column).
 - `@honey-grid` — `auto-fill`, `auto-fit` as the first argument.
 - `@honey-size` — `circle` after the first comma.
 - `@honey-if` — `true`, `false`.
